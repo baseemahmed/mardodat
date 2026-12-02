@@ -95,8 +95,8 @@ function toast(m){var t=document.getElementById("toast");t.textContent=m;t.class
 // js getDay: Sun=0 ; map to our index (Sat=0)
 var today=(new Date().getDay()+1)%7;
 var S={tab:"in",day:today,store:null};
-var TABS=[["in","إدخال المردودات"],["out","استلام المردودات"],["stores","إدارة المخازن"],["co","مردودات الشركات"],["corep","تقرير الشركات"],["diff","فروقات الشركات"],["search","بحث"],["rep","التقارير"],["tmgr","تسجيل الشركات"],["tco","تسليم وإضافة المردودات"],["tsearch","بحث"],["trep","التقارير"]];
-var GR={st:["in","out","stores","search","rep"],co:["co","corep","diff"],t:["tmgr","tco","tsearch","trep"]};
+var TABS=[["in","إدخال المردودات"],["out","استلام المردودات"],["stores","إدارة المخازن"],["arch","الأرشيف"],["co","مردودات الشركات"],["corep","تقرير الشركات"],["diff","فروقات الشركات"],["search","بحث"],["rep","التقارير"],["tmgr","تسجيل الشركات"],["tco","تسليم وإضافة المردودات"],["tsearch","بحث"],["trep","التقارير"]];
+var GR={st:["in","out","stores","arch","search","rep"],co:["co","corep","diff"],t:["tmgr","tco","tsearch","trep"]};
 if(READ_ONLY){TABS=TABS.filter(function(t){return ["out","rep","co","corep","diff","tco","tsearch","trep"].indexOf(t[0])>-1}).map(function(t){return t[0]=="tco"?["tco","المردودات المنتظرة"]:t});S.tab="out"}
 function land(gk){var m={st:"in",co:"co",t:"tco"}[gk];return TABS.some(function(t){return t[0]==m})?m:TABS.filter(function(t){return GR[gk].indexOf(t[0])>-1})[0][0]}
 function $(id){return document.getElementById(id)}
@@ -113,30 +113,39 @@ $("tabs").innerHTML=TABS.filter(function(t){return GR[g].indexOf(t[0])>-1}).map(
 var v=$("view"),act=document.activeElement&&document.activeElement.id,sv={},ck=[].map.call(document.querySelectorAll(".ck:checked"),function(c){return c.value});
 ["num","sn","q","dam","dno","dnote","cit","cq","cn","con","tq"].forEach(function(i){if($(i))sv[i]=$(i).value});
 $("st").textContent=(READ_ONLY?"عرض فقط • ":"")+(mode=="online"?"● متزامن أونلاين مع كل الأجهزة":mode=="local"?"● يعمل محلياً على هذا الجهاز فقط (إعدادات Firebase ناقصة)":mode.indexOf("err:")==0?"● خطأ: "+mode.slice(4):"جاري التحميل...");
-if(S.tab=="tmgr")v.innerHTML=viewCoMgr("t");else if(S.tab=="tco")v.innerHTML=viewCo("t");else if(S.tab=="tsearch")v.innerHTML=viewTSearch();else if(S.tab=="trep")v.innerHTML=viewCoRep("t");else if(S.tab=="co")v.innerHTML=viewCo("c");else if(S.tab=="corep")v.innerHTML=viewCoRep("c");else if(S.tab=="diff")v.innerHTML=viewDiff();else if(S.tab=="search")v.innerHTML=viewSearch();else if(S.tab=="in")v.innerHTML=viewIn();else if(S.tab=="out")v.innerHTML=viewOut();else if(S.tab=="stores")v.innerHTML=viewStores();else v.innerHTML=viewRep();
+if(S.tab=="arch")v.innerHTML=viewArch();else if(S.tab=="tmgr")v.innerHTML=viewCoMgr("t");else if(S.tab=="tco")v.innerHTML=viewCo("t");else if(S.tab=="tsearch")v.innerHTML=viewTSearch();else if(S.tab=="trep")v.innerHTML=viewCoRep("t");else if(S.tab=="co")v.innerHTML=viewCo("c");else if(S.tab=="corep")v.innerHTML=viewCoRep("c");else if(S.tab=="diff")v.innerHTML=viewDiff();else if(S.tab=="search")v.innerHTML=viewSearch();else if(S.tab=="in")v.innerHTML=viewIn();else if(S.tab=="out")v.innerHTML=viewOut();else if(S.tab=="stores")v.innerHTML=viewStores();else v.innerHTML=viewRep();
 var same=S._pt===S.tab;S._pt=S.tab;for(var k in sv)if(same&&$(k))$(k).value=sv[k];
 [].forEach.call(document.querySelectorAll(".ck"),function(c){if(ck.indexOf(c.value)>-1)c.checked=true});
-if(S.tab=="search")doSearch();if(S.tab=="tsearch")doTSearch();
+if(S.tab=="search")doSearch();if(S.tab=="tsearch")doTSearch();if(S.tab=="arch")doArch();
 var f=$(act)||$("num");if(f&&f.focus)f.focus();
 }
 function viewIn(){var h='<h2>إدخال أرقام المردودات</h2>'+dayBar()+chipBar(),cur=getStore();
 if(cur){h+='<div class="row"><input id="num" placeholder="رقم المردود" onkeydown="if(event.key==\'Enter\')addRet()"><button class="btn" onclick="addRet()">إضافة</button></div><div class="list">';
 var l=pend(cur);h+=l.length?l.map(function(r){return '<div class="item"><span class="no">'+esc(r.no)+'</span><span class="meta">'+r.added+'</span><button class="x" title="حذف" onclick="delRet(\''+r.id+'\')">×</button></div>'}).join(""):'<div class="empty">مفيش مردودات منتظرة للمخزن ده</div>';h+='</div>'}
 return h}
+function normNo(n){return String(n).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}).replace(/\s+/g,"").toLowerCase()}
+function arc(id,v){D.returns.forEach(function(r){if(r.id==id){r.arch=!!v;put("returns",r)}});render();toast(v?"تمت الأرشفة":"تم الاسترجاع من الأرشيف")}
+function arcAll(){var c=getStore(),l=D.returns.filter(function(r){return r.storeId==c&&r.done&&!r.arch});if(!l.length)return;if(!confirm("نقل "+l.length+" مردود مستلم للأرشيف؟"))return;l.forEach(function(r){r.arch=true;put("returns",r)});render();toast("تمت الأرشفة")}
+function viewArch(){S.as=S.as||"all";var st=D.stores.slice().sort(function(a,b){return a.name.localeCompare(b.name,"ar")});
+return '<h2>أرشيف المردودات المستلمة</h2><div class="row"><select onchange="S.as=this.value;render()"><option value="all"'+(S.as=="all"?' selected':'')+'>كل المخازن</option>'+st.map(function(x){return '<option value="'+x.id+'"'+(S.as==x.id?' selected':'')+'>'+esc(x.name)+'</option>'}).join("")+'</select><input id="aq" placeholder="ابحث برقم المردود" style="flex:1;min-width:160px" oninput="doArch()"></div><div class="list" id="ares"></div>'}
+function doArch(){var i=$("aq"),o=$("ares");if(!i||!o)return;var q=normNo(i.value);
+var l=D.returns.filter(function(r){return r.arch&&(S.as=="all"||r.storeId==S.as)&&(!q||normNo(r.no).indexOf(q)>-1)}).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+o.innerHTML=l.length?'<div class="hint" style="margin:0">'+l.length+' مردود مؤرشف'+(l.length>200?' (معروض آخر 200)':'')+'</div>'+l.slice(0,200).map(function(r){return '<div class="item done"><span class="no">'+esc(r.no)+'</span><span class="meta">'+esc(sname(r))+' • استُلم '+(r.at||"")+'</span><button class="x" style="color:var(--pri);font-size:13px;font-family:Cairo" onclick="arc(\''+r.id+'\',false)">استرجاع</button></div>'}).join(""):'<div class="empty">الأرشيف فاضي</div>'}
 function addRet(){var i=$("num"),v=i.value.trim();if(!v||!S.store)return;
-if(D.returns.some(function(r){return r.storeId==S.store&&r.no==v&&!r.done})&&!confirm("الرقم ده مسجل قبل كده للمخزن، تضيفه تاني؟"))return;
+var nv=normNo(v),dup=D.returns.find(function(r){return normNo(r.no)==nv});
+if(dup){var ds=D.stores.find(function(x){return x.id==dup.storeId}),dn_=ds?ds.name:dup.sn;alert("رقم المردود "+v+" مسجل قبل كده"+(dn_?" في مخزن «"+dn_+"»":"")+" ("+(dup.arch?"مؤرشف":dup.done?"مستلم":"منتظر")+")، ومينفعش يتكرر.");return}
 put("returns",{id:uid(),ts:Date.now(),storeId:S.store,sn:(D.stores.find(function(x){return x.id==S.store})||{}).name||"",no:v,added:new Date().toLocaleDateString("ar-EG"),done:false});render();toast("تمت الإضافة")}
 function delRet(id){rm("returns",id);render()}
 function viewOut(){var h='<h2>'+(READ_ONLY?'المردودات المطلوب استلامها':'استلام المردودات')+'</h2>'+dayBar()+chipBar(),cur=getStore();
 if(cur){var l=pend(cur);h+='<div class="list">';
 h+=l.length?l.map(function(r){return '<'+(READ_ONLY?'div':'label')+' class="item">'+(READ_ONLY?'':'<input type="checkbox" class="ck" value="'+r.id+'">')+'<span class="no">'+esc(r.no)+'</span><span class="meta">أُضيف '+r.added+'</span></'+(READ_ONLY?'div':'label')+'>'}).join("")+'</div>'+(READ_ONLY?'':'<div class="row" style="margin-top:14px"><button class="btn" onclick="recv()">تأكيد استلام المحدد</button><button class="btn ghost" onclick="document.querySelectorAll(\'.ck\').forEach(function(c){c.checked=true})">تحديد الكل</button></div>'):'<div class="empty">كل مردودات المخزن ده اتسلمت ✓</div></div>';
-var dn=D.returns.filter(function(r){return r.storeId==cur&&r.done});
-if(dn.length&&!READ_ONLY)h+='<h2 style="margin-top:26px">تم استلامه</h2><div class="list">'+dn.map(function(r){return '<div class="item done"><span class="no">'+esc(r.no)+'</span><span class="meta">استُلم '+r.at+'</span><button class="x" style="color:var(--mut);font-size:13px;font-family:Cairo" onclick="undo(\''+r.id+'\')">تراجع</button></div>'}).join("")+'</div>'}
+var dn=D.returns.filter(function(r){return r.storeId==cur&&r.done&&!r.arch});
+if(dn.length&&!READ_ONLY)h+='<div class="row" style="margin-top:26px;justify-content:space-between"><h2 style="margin:0">تم استلامه</h2><button class="btn ghost" style="padding:6px 14px" onclick="arcAll()">أرشفة الكل</button></div><div class="list" style="margin-top:12px">'+dn.map(function(r){return '<div class="item done"><span class="no">'+esc(r.no)+'</span><span class="meta">استُلم '+r.at+'</span><button class="x" style="color:var(--mut);font-size:13px;font-family:Cairo" onclick="undo(\''+r.id+'\')">تراجع</button><button class="x" style="color:var(--pri);font-size:13px;font-family:Cairo" onclick="arc(\''+r.id+'\',true)">أرشفة</button></div>'}).join("")+'</div>'}
 return h}
 function recv(){var c=document.querySelectorAll(".ck:checked");if(!c.length){toast("اختار مردود واحد على الأقل");return}
 var ids=[].map.call(c,function(x){return x.value});D.returns.forEach(function(r){if(ids.indexOf(r.id)>-1){r.done=true;r.at=new Date().toLocaleDateString("ar-EG");put("returns",r)}});render();toast("تم تسجيل الاستلام")}
 function undo(id){D.returns.forEach(function(r){if(r.id==id){r.done=false;r.at="";put("returns",r)}});render()}
-function toggle(id){D.returns.forEach(function(r){if(r.id==id){r.done=!r.done;r.at=r.done?new Date().toLocaleDateString("ar-EG"):"";put("returns",r)}});render()}
+function toggle(id){D.returns.forEach(function(r){if(r.id==id){r.done=!r.done;r.at=r.done?new Date().toLocaleDateString("ar-EG"):"";if(!r.done)r.arch=false;put("returns",r)}});render()}
 
 function fmt(n){return Number(n).toLocaleString("en-US",{maximumFractionDigits:2})}
 function sname(x){var s=D.stores.find(function(a){return a.id==x.storeId});return s?s.name:(x.sn||"—")}
@@ -216,7 +225,7 @@ function viewSearch(){return '<h2>بحث</h2><input id="q" style="width:100%" pl
 function doSearch(){var i=$("q"),out=$("sres");if(!i||!out)return;var q=i.value.trim().toLowerCase();
 if(!q){out.innerHTML='<div class="empty">اكتب جزء من اسم المخزن أو رقم المردود</div>';return}
 var l=D.returns.map(function(r){var s=D.stores.find(function(x){return x.id==r.storeId});return{r:r,n:s?s.name:(r.sn||"—"),d:s?DAYS[s.day]:"—"}}).filter(function(o){return String(o.r.no).toLowerCase().indexOf(q)>-1||o.n.toLowerCase().indexOf(q)>-1});
-out.innerHTML=l.length?l.slice(0,100).map(function(o){var r=o.r;return '<div class="item'+(r.done?' done':'')+'"><span class="no">'+esc(r.no)+'</span><span class="meta">'+esc(o.n)+' • '+o.d+' • '+(r.done?'استُلم '+r.at:'منتظر')+'</span>'+(READ_ONLY?'':'<button class="btn ghost" style="padding:6px 12px" onclick="toggle(\''+r.id+'\')">'+(r.done?'تراجع':'تأكيد الاستلام')+'</button>')+'</div>'}).join(""):'<div class="empty">مفيش نتائج</div>'}
+out.innerHTML=l.length?l.slice(0,100).map(function(o){var r=o.r;return '<div class="item'+(r.done?' done':'')+'"><span class="no">'+esc(r.no)+'</span><span class="meta">'+esc(o.n)+' • '+o.d+' • '+(r.done?'استُلم '+r.at+(r.arch?' • مؤرشف':''):'منتظر')+'</span>'+(READ_ONLY?'':'<button class="btn ghost" style="padding:6px 12px" onclick="toggle(\''+r.id+'\')">'+(r.done?'تراجع':'تأكيد الاستلام')+'</button>')+'</div>'}).join(""):'<div class="empty">مفيش نتائج</div>'}
 function viewStores(){var h='<h2>إدارة المخازن</h2><div class="row noprint"><input id="sn" placeholder="اسم المخزن" onkeydown="if(event.key==\'Enter\')addStore()"><select id="sd">'+DAYS.map(function(n,i){return '<option value="'+i+'"'+(i==S.day?' selected':'')+'>'+n+'</option>'}).join("")+'</select><label style="font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="sdf"> ضمن الفروقات</label><button class="btn" onclick="addStore()">إضافة مخزن</button></div>';
 if(!D.stores.length)return h+'<div class="list"><div class="empty">لسه مفيش مخازن — ابدأ بإضافة أول مخزن</div></div>';
 DAYS.forEach(function(n,i){var l=storesOf(i);if(!l.length)return;h+='<h2 style="margin-top:22px">'+n+'</h2><div class="grid">'+l.map(function(x){return '<div class="st"><b>'+esc(x.name)+'</b><span class="row"><label title="يظهر في فروقات الشركات" style="font-size:12.5px;cursor:pointer;white-space:nowrap"><input type="checkbox"'+(x.diff?' checked':'')+' onchange="setDiff(\''+x.id+'\',this.checked)"> فروقات</label><select onchange="moveStore(\''+x.id+'\',this.value)">'+DAYS.map(function(m,j){return '<option value="'+j+'"'+(j==i?' selected':'')+'>'+m+'</option>'}).join("")+'</select><button class="x" title="حذف" onclick="delStore(\''+x.id+'\')">🗑</button></span></div>'}).join("")+'</div>'});
